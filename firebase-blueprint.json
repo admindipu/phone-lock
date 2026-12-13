@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Mobi World user profile, portal preference, and two-factor authentication state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "Display name." },
+        "activePortal": { "type": "string", "enum": ["ADMIN", "CUSTOMER"] },
+        "twoFactorEnabled": { "type": "boolean" },
+        "twoFactorSecretHash": { "type": "string", "description": "Salted SHA-256 hash of admin 2FA verification secret." },
+        "lastVerifiedAtMillis": { "type": "integer", "description": "Epoch millis of last 2FA verification." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must use FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must use FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "email", "displayName", "activePortal", "twoFactorEnabled", "createdAt", "updatedAt"]
+    },
+    "FinancedDevice": {
+      "title": "FinancedDevice",
+      "description": "Smartphone sold under a Mobi World EMI financing agreement with IMEI identifiers and Android Enterprise policy metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Shop owner Firebase Auth UID." },
+        "imei1": { "type": "string", "description": "15-digit IMEI 1 hardware identifier (not an auth credential)." },
+        "imei2": { "type": "string", "description": "Optional 15-digit IMEI 2 hardware identifier." },
+        "serialNumber": { "type": "string", "description": "Device serial or enterprise device identifier." },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerUid": { "type": "string" },
+        "purchaseDateMillis": { "type": "integer" },
+        "emiAgreementId": { "type": "string" },
+        "totalAmount": { "type": "integer" },
+        "downPayment": { "type": "integer" },
+        "monthlyInstallment": { "type": "integer" },
+        "totalInstallments": { "type": "integer" },
+        "paidInstallments": { "type": "integer" },
+        "nextDueDateMillis": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["CURRENT", "DUE_SOON", "OVERDUE", "SETTLED"] },
+        "enrollmentStatus": { "type": "string", "enum": ["PENDING_PROVISIONING", "DEVICE_ADMIN_ACTIVE", "DEVICE_OWNER_ACTIVE", "OEM_FINANCING_ACTIVE", "DEMO_MODE_UNENROLLED"] },
+        "deviceLockStatus": { "type": "string", "enum": ["UNLOCKED", "LOCKED", "LOCK_ELIGIBLE", "DEMO_PREVIEW"] },
+        "oemIntegration": { "type": "string", "enum": ["ANDROID_ENTERPRISE_DPC", "SAMSUNG_KNOX_GUARD", "XIAOMI_FINANCING", "DEMO_UNAVAILABLE"] },
+        "frpPolicyActive": { "type": "boolean" },
+        "consentLocation": { "type": "boolean" },
+        "consentNotifications": { "type": "boolean" },
+        "wallpaperMessage": { "type": "string" },
+        "wallpaperTheme": { "type": "string", "enum": ["OBSIDIAN_GOLD", "MATTE_CARBON", "ROYAL_EMERALD"] },
+        "wallpaperDispatchedAtMillis": { "type": "integer" },
+        "wallpaperAppliedAtMillis": { "type": "integer" },
+        "lastKnownCity": { "type": "string" },
+        "lastSyncAt": { "type": "string", "format": "date-time", "description": "Must use FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must use FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must use FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerUid", "imei1", "brand", "model", "customerName", "customerPhone", "customerEmail",
+        "purchaseDateMillis", "emiAgreementId", "totalAmount", "downPayment", "monthlyInstallment",
+        "totalInstallments", "paidInstallments", "nextDueDateMillis", "paymentStatus",
+        "enrollmentStatus", "deviceLockStatus", "oemIntegration", "frpPolicyActive",
+        "consentLocation", "consentNotifications", "lastSyncAt", "createdAt", "updatedAt"
+      ]
+    },
+    "InstallmentRecord": {
+      "title": "InstallmentRecord",
+      "description": "Individual EMI installment ledger entry and payment receipt record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "installmentNumber": { "type": "integer" },
+        "amount": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "DUE_SOON", "OVERDUE", "PAID", "VERIFIED"] },
+        "receiptNumber": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "paidAtMillis": { "type": "integer" },
+        "verifiedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "customerEmail", "installmentNumber", "amount", "dueDateMillis", "status", "createdAt", "updatedAt"]
+    },
+    "ManagementLog": {
+      "title": "ManagementLog",
+      "description": "Immutable audit log for verified remote device commands, EMI settlements, consent updates, and wallpaper events.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["SHOP_OWNER", "FINANCE_MANAGER", "SUPPORT_AGENT", "CUSTOMER"] },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "verificationToken": { "type": "string" },
+        "enrollmentMode": { "type": "string", "enum": ["DEVICE_OWNER", "DEVICE_ADMIN", "OEM_FINANCING", "CLOUD_MANAGED", "DEMO_MODE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "customerEmail", "actorUid", "actorEmail", "actorRole", "action", "details", "verificationToken", "enrollmentMode", "createdAt"]
+    },
+    "CustomerNotification": {
+      "title": "CustomerNotification",
+      "description": "Customer-facing EMI reminder, balance alert, device notice, or support message.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["EMI_REMINDER", "PAYMENT_DUE", "BALANCE_ALERT", "DEVICE_NOTICE", "SUPPORT"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "customerEmail", "title", "message", "category", "read", "createdAt", "updatedAt"]
+    },
+    "StaffRole": {
+      "title": "StaffRole",
+      "description": "Role-based access assignment for Mobi World administrative staff.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberEmail": { "type": "string" },
+        "memberName": { "type": "string" },
+        "role": { "type": "string", "enum": ["SHOP_OWNER", "FINANCE_MANAGER", "SUPPORT_AGENT"] },
+        "twoFactorRequired": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberEmail", "memberName", "role", "twoFactorRequired", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private per-user profile and 2FA verification metadata."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/FinancedDevice" },
+      "description": "Financed smartphone records owned by shop owner and readable by verified customer."
+    },
+    "/devices/{deviceId}/installments/{installmentId}": {
+      "schema": { "$ref": "#/entities/InstallmentRecord" },
+      "description": "Installment schedule and payment receipts for a financed device."
+    },
+    "/devices/{deviceId}/management_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ManagementLog" },
+      "description": "Append-only command verification and audit log for a device."
+    },
+    "/devices/{deviceId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/CustomerNotification" },
+      "description": "Customer notifications and support thread for a financed device."
+    },
+    "/staff_roles/{memberId}": {
+      "schema": { "$ref": "#/entities/StaffRole" },
+      "description": "Role-based access assignments for Mobi World staff."
+    }
+  }
+}

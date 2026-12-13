@@ -1,0 +1,6 @@
+{
+  "name": "Mobi World",
+  "description": "Authorized EMI device financing management and customer portal for Mobi World with Android Enterprise Device Owner controls, installment tracking, and transparent consent.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

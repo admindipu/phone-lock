@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Mobi World</string>
+    <string name="app_name_admin">Mobi Admin</string>
+    <string name="app_name_customer">Mobi Care</string>
+    <string name="device_admin_description">Authorized Mobi World financing management receiver. Enables OS screen lock via Device Admin and full kiosk/FRP policies when provisioned as Device Owner.</string>
+    <string name="portal_admin_label">Admin Console</string>
+    <string name="portal_customer_label">Customer Care</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="demo_mode_banner_title">Cloud Policy Sync Active</string>
+    <string name="demo_mode_banner_body">Activate Android Device Admin on the customer device for OS screen lock, or provision as Device Owner via QR for full FRP and kiosk control.</string>
+    <string name="support_phone">+91 9088220753</string>
+    <string name="support_email">support@mobiworld.example</string>
+    <string name="support_hours">Mon–Sat, 9:30 AM – 7:30 PM IST</string>
+</resources>

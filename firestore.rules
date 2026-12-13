@@ -1,0 +1,361 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isVerifiedEmail(email) {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email is string &&
+             request.auth.token.email.lower() == email;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.activePortal in ['ADMIN', 'CUSTOMER'] &&
+             data.twoFactorEnabled is bool &&
+             (!('twoFactorSecretHash' in data) || (data.twoFactorSecretHash is string && data.twoFactorSecretHash.size() <= 128)) &&
+             (!('lastVerifiedAtMillis' in data) || (data.lastVerifiedAtMillis is int && data.lastVerifiedAtMillis >= 0)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDevice(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.imei1 is string && data.imei1.matches('^[0-9]{15}$') &&
+             (!('imei2' in data) || (data.imei2 is string && (data.imei2.size() == 0 || data.imei2.matches('^[0-9]{15}$')))) &&
+             (!('serialNumber' in data) || (data.serialNumber is string && data.serialNumber.size() <= 64)) &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 24 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 && data.customerEmail == data.customerEmail.lower() &&
+             (!('customerUid' in data) || (data.customerUid is string && data.customerUid.size() <= 128)) &&
+             data.purchaseDateMillis is int && data.purchaseDateMillis >= 0 &&
+             data.emiAgreementId is string && data.emiAgreementId.size() >= 3 && data.emiAgreementId.size() <= 64 &&
+             data.totalAmount is int && data.totalAmount > 0 &&
+             data.downPayment is int && data.downPayment >= 0 && data.downPayment <= data.totalAmount &&
+             data.monthlyInstallment is int && data.monthlyInstallment > 0 &&
+             data.totalInstallments is int && data.totalInstallments >= 1 && data.totalInstallments <= 60 &&
+             data.paidInstallments is int && data.paidInstallments >= 0 && data.paidInstallments <= data.totalInstallments &&
+             data.nextDueDateMillis is int && data.nextDueDateMillis >= 0 &&
+             data.paymentStatus in ['CURRENT', 'DUE_SOON', 'OVERDUE', 'SETTLED'] &&
+             data.enrollmentStatus in ['PENDING_PROVISIONING', 'DEVICE_ADMIN_ACTIVE', 'DEVICE_OWNER_ACTIVE', 'OEM_FINANCING_ACTIVE', 'DEMO_MODE_UNENROLLED'] &&
+             data.deviceLockStatus in ['UNLOCKED', 'LOCKED', 'LOCK_ELIGIBLE', 'DEMO_PREVIEW'] &&
+             data.oemIntegration in ['ANDROID_ENTERPRISE_DPC', 'ANDROID_DEVICE_ADMIN', 'SAMSUNG_KNOX_GUARD', 'XIAOMI_FINANCING', 'CLOUD_POLICY_SYNC', 'DEMO_UNAVAILABLE'] &&
+             data.frpPolicyActive is bool &&
+             data.consentLocation is bool &&
+             data.consentNotifications is bool &&
+             (!('wallpaperMessage' in data) || (data.wallpaperMessage is string && data.wallpaperMessage.size() <= 240)) &&
+             (!('wallpaperTheme' in data) || data.wallpaperTheme in ['OBSIDIAN_GOLD', 'MATTE_CARBON', 'ROYAL_EMERALD']) &&
+             (!('wallpaperDispatchedAtMillis' in data) || (data.wallpaperDispatchedAtMillis is int && data.wallpaperDispatchedAtMillis >= 0)) &&
+             (!('wallpaperAppliedAtMillis' in data) || (data.wallpaperAppliedAtMillis is int && data.wallpaperAppliedAtMillis >= 0)) &&
+             (!('lastKnownCity' in data) || (data.lastKnownCity is string && data.lastKnownCity.size() <= 80)) &&
+             isValidTimestamp(data.lastSyncAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInstallment(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 && data.customerEmail == data.customerEmail.lower() &&
+             data.installmentNumber is int && data.installmentNumber >= 1 && data.installmentNumber <= 60 &&
+             data.amount is int && data.amount > 0 &&
+             data.dueDateMillis is int && data.dueDateMillis >= 0 &&
+             data.status in ['PENDING', 'DUE_SOON', 'OVERDUE', 'PAID', 'VERIFIED'] &&
+             (!('receiptNumber' in data) || (data.receiptNumber is string && data.receiptNumber.size() <= 64)) &&
+             (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 40)) &&
+             (!('paidAtMillis' in data) || (data.paidAtMillis is int && data.paidAtMillis >= 0)) &&
+             (!('verifiedByUid' in data) || (data.verifiedByUid is string && data.verifiedByUid.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidManagementLog(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 && data.customerEmail == data.customerEmail.lower() &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120 &&
+             data.actorRole in ['SHOP_OWNER', 'FINANCE_MANAGER', 'SUPPORT_AGENT', 'CUSTOMER'] &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 64 &&
+             data.details is string && data.details.size() >= 1 && data.details.size() <= 400 &&
+             data.verificationToken is string && data.verificationToken.size() >= 8 && data.verificationToken.size() <= 128 &&
+             data.enrollmentMode in ['DEVICE_OWNER', 'DEVICE_ADMIN', 'OEM_FINANCING', 'CLOUD_MANAGED', 'DEMO_MODE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 && data.customerEmail == data.customerEmail.lower() &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.category in ['EMI_REMINDER', 'PAYMENT_DUE', 'BALANCE_ALERT', 'DEVICE_NOTICE', 'SUPPORT'] &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffRole(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.memberEmail is string && data.memberEmail.size() >= 3 && data.memberEmail.size() <= 120 && data.memberEmail == data.memberEmail.lower() &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.role in ['SHOP_OWNER', 'FINANCE_MANAGER', 'SUPPORT_AGENT'] &&
+             data.twoFactorRequired is bool &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USER PROFILES ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'activePortal', 'twoFactorEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'activePortal', 'twoFactorEnabled', 'twoFactorSecretHash', 'lastVerifiedAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activePortal', 'twoFactorEnabled', 'twoFactorSecretHash', 'lastVerifiedAtMillis', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- 2. FINANCED DEVICES & SUBCOLLECTIONS ---
+    match /devices/{deviceId} {
+      allow get: if isSignedIn() && isValidId(deviceId) &&
+                    (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+      allow list: if isSignedIn() &&
+                     (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+      allow create: if isSignedIn() &&
+                       isValidId(deviceId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerUid', 'imei1', 'brand', 'model', 'customerName', 'customerPhone',
+                         'customerEmail', 'purchaseDateMillis', 'emiAgreementId', 'totalAmount',
+                         'downPayment', 'monthlyInstallment', 'totalInstallments', 'paidInstallments',
+                         'nextDueDateMillis', 'paymentStatus', 'enrollmentStatus', 'deviceLockStatus',
+                         'oemIntegration', 'frpPolicyActive', 'consentLocation', 'consentNotifications',
+                         'lastSyncAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'imei1', 'imei2', 'serialNumber', 'brand', 'model',
+                         'customerName', 'customerPhone', 'customerEmail', 'customerUid',
+                         'purchaseDateMillis', 'emiAgreementId', 'totalAmount', 'downPayment',
+                         'monthlyInstallment', 'totalInstallments', 'paidInstallments',
+                         'nextDueDateMillis', 'paymentStatus', 'enrollmentStatus', 'deviceLockStatus',
+                         'oemIntegration', 'frpPolicyActive', 'consentLocation', 'consentNotifications',
+                         'wallpaperMessage', 'wallpaperTheme', 'wallpaperDispatchedAtMillis',
+                         'wallpaperAppliedAtMillis', 'lastKnownCity', 'lastSyncAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidDevice(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(deviceId) &&
+                       isValidDevice(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().imei1 == existing().imei1 &&
+                       incoming().emiAgreementId == existing().emiAgreementId && (
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'imei2', 'serialNumber', 'customerName', 'customerPhone', 'customerEmail',
+                            'customerUid', 'paidInstallments', 'nextDueDateMillis', 'paymentStatus',
+                            'enrollmentStatus', 'deviceLockStatus', 'oemIntegration', 'frpPolicyActive',
+                            'wallpaperMessage', 'wallpaperTheme', 'wallpaperDispatchedAtMillis',
+                            'lastSyncAt', 'updatedAt'
+                          ])) ||
+                         (isVerifiedEmail(existing().customerEmail) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'customerUid', 'enrollmentStatus', 'oemIntegration',
+                            'consentLocation', 'consentNotifications',
+                            'wallpaperAppliedAtMillis', 'lastKnownCity', 'lastSyncAt', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(deviceId) && existing().ownerUid == request.auth.uid;
+
+      // 2a. Installments
+      match /installments/{installmentId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(installmentId) &&
+                      (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow list: if isSignedIn() &&
+                       (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) && isValidId(installmentId) &&
+                         incoming().ownerUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'customerEmail', 'installmentNumber', 'amount',
+                           'dueDateMillis', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'customerEmail', 'installmentNumber', 'amount',
+                           'dueDateMillis', 'status', 'receiptNumber', 'paymentMethod',
+                           'paidAtMillis', 'verifiedByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidInstallment(incoming()) &&
+                         exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+                         get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(deviceId) && isValidId(installmentId) &&
+                         isValidInstallment(incoming()) &&
+                         existing().ownerUid == request.auth.uid &&
+                         existing().status != 'VERIFIED' &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().customerEmail == existing().customerEmail &&
+                         incoming().installmentNumber == existing().installmentNumber &&
+                         incoming().amount == existing().amount &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'receiptNumber', 'paymentMethod', 'paidAtMillis',
+                           'verifiedByUid', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      // 2b. Immutable Management Audit Logs
+      match /management_logs/{logId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(logId) &&
+                      (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow list: if isSignedIn() &&
+                       (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) && isValidId(logId) &&
+                         incoming().actorUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'customerEmail', 'actorUid', 'actorEmail',
+                           'actorRole', 'action', 'details', 'verificationToken',
+                           'enrollmentMode', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'customerEmail', 'actorUid', 'actorEmail',
+                           'actorRole', 'action', 'details', 'verificationToken',
+                           'enrollmentMode', 'createdAt'
+                         ]) &&
+                         isValidManagementLog(incoming()) &&
+                         exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+                         (
+                           (incoming().ownerUid == request.auth.uid &&
+                            get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid) ||
+                           (isVerifiedEmail(incoming().customerEmail) &&
+                            incoming().actorRole == 'CUSTOMER' &&
+                            get(/databases/$(database)/documents/devices/$(deviceId)).data.customerEmail == incoming().customerEmail)
+                         );
+
+        allow update, delete: if false;
+      }
+
+      // 2c. Customer Notifications & Support
+      match /notifications/{notificationId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(notificationId) &&
+                      (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow list: if isSignedIn() &&
+                       (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail));
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) && isValidId(notificationId) &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'customerEmail', 'title', 'message',
+                           'category', 'read', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'customerEmail', 'title', 'message',
+                           'category', 'read', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidNotification(incoming()) &&
+                         exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+                         (
+                           (incoming().ownerUid == request.auth.uid &&
+                            get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid) ||
+                           (isVerifiedEmail(incoming().customerEmail) &&
+                            incoming().category == 'SUPPORT' &&
+                            get(/databases/$(database)/documents/devices/$(deviceId)).data.customerEmail == incoming().customerEmail)
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(deviceId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().customerEmail)) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().customerEmail == existing().customerEmail &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(deviceId) && isValidId(notificationId) && existing().ownerUid == request.auth.uid;
+      }
+    }
+
+    // --- 3. STAFF ROLE-BASED ACCESS ---
+    match /staff_roles/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) &&
+                    (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().memberEmail));
+
+      allow list: if isSignedIn() &&
+                     (existing().ownerUid == request.auth.uid || isVerifiedEmail(existing().memberEmail));
+
+      allow create: if isSignedIn() &&
+                       isValidId(memberId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerUid', 'memberEmail', 'memberName', 'role',
+                         'twoFactorRequired', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'memberEmail', 'memberName', 'role',
+                         'twoFactorRequired', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStaffRole(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(memberId) &&
+                       isValidStaffRole(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'memberName', 'role', 'twoFactorRequired', 'active', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(memberId) && existing().ownerUid == request.auth.uid;
+    }
+  }
+}
